@@ -592,7 +592,7 @@ index 0000000..6a0e109
 +    int64_t payloadVolume = -1;
 +    avsCommon::utils::json::jsonUtils::lookupInt64Value(info->directive->getPayload(), "volume", &payloadVolume);
 +    if (payloadVolume == -1) {
-+        printf("Speaker::executeSetVolume() - PayloadVolume is empty. Setting default value to 30\n");
++        printf("Speaker::executeSetVolume() - Volume payload is empty. Setting default value to 30\n");
 +        m_currentVolume = 30;
 +    }
 +    else {
@@ -601,8 +601,8 @@ index 0000000..6a0e109
 +
 +    std::cout << "Speaker::executeSetVolume() - Volume set to = " << m_currentVolume << std::endl;
 +
-+    double volForMediaPlayer = static_cast<double>(m_currentVolume) / 10;
-+    m_mediaPlayer->setVolume(volForMediaPlayer);
++    //double volForMediaPlayer = static_cast<double>(m_currentVolume) / 10;
++    m_mediaPlayer->setVolume(m_currentVolume);
 +
 +    //notify Observer
 +    m_executor.submit([this] () {
@@ -634,15 +634,15 @@ index 0000000..6a0e109
 +            m_currentVolume = 100;
 +
 +        //Checking for MIN volume
-+        if (m_currentVolume < 10)
-+            m_currentVolume = 10;
++        if (m_currentVolume < 0)
++            m_currentVolume = 0;
 +
 +    }
 +
 +    std::cout << "Speaker::executeAdjustVolume() - Volume set to = " << m_currentVolume << std::endl;
 +
-+    double volForMediaPlayer = static_cast<double>(m_currentVolume) / 10;
-+    m_mediaPlayer->setVolume(volForMediaPlayer);
++    //double volForMediaPlayer = static_cast<double>(m_currentVolume) / 10;
++    m_mediaPlayer->setVolume(m_currentVolume);
 +
 +    //notify Observer
 +    m_executor.submit([this] () {
