@@ -10,7 +10,9 @@ LIC_FILES_CHKSUM = "file://LICENSE.txt;md5=d92e60ee98664c54f68aa515a6169708 \
 SRC_URI = "https://github.com/alexa/avs-device-sdk/archive/v1.0.2.tar.gz \
            file://0001-Adding-setVolume-and-setMute-in-MediaPlayerInterface.patch \
            file://0001-Adding-Speaker-Capability-Agent.patch \
-           file://0001-Add-EXPECTING_SPEECH-state.patch"
+           file://0001-Add-EXPECTING_SPEECH-state.patch \
+           file://0001-Fix-for-StopCapture-issue.patch \
+           file://0001-Fix-for-focus-issue-in-AudioPlayer-play-directive.patch "
 
 SRC_URI[md5sum] = "5c80ec6c7676ef1839ded4ce403d479e"
 SRC_URI[sha256sum] = "473f6f4b6252f99530168ca3ed52bfed4ea8c2fb1ac4cf3d781deaed26f4dbc8"
