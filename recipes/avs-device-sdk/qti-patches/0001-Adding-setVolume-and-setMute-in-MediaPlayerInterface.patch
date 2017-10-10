@@ -20,7 +20,7 @@ index c56ea64..4e48f2e 100644
       */
      virtual void setObserver(
              std::shared_ptr<avsCommon::utils::mediaPlayer::MediaPlayerObserverInterface> playerObserver) = 0;
-+    virtual void setVolume(double vol) = 0;
++    virtual void setVolume(int vol) = 0;
 +    virtual void setMute(bool mute) = 0;
  };
 
@@ -34,7 +34,7 @@ index 0c334cd..45d06c6 100644
      void setObserver(
              std::shared_ptr<avsCommon::utils::mediaPlayer::MediaPlayerObserverInterface> playerObserver) /*override*/;
 -
-+    void setVolume(double vol);
++    void setVolume(int vol);
 +    void setMute(bool mute);
      MOCK_METHOD1(setSource, MediaPlayerStatus(std::shared_ptr<avsCommon::avs::attachment::AttachmentReader> attachmentReader));
      MOCK_METHOD2(setSource, MediaPlayerStatus(std::shared_ptr<std::istream> stream, bool repeat));
@@ -43,7 +43,7 @@ index 0c334cd..45d06c6 100644
      m_wakeTriggerPlay.notify_one();
      return MediaPlayerStatus::SUCCESS;
  }
-+void MockMediaPlayer::setVolume(double vol)
++void MockMediaPlayer::setVolume(int vol)
 +{
 +}
 +void MockMediaPlayer::setMute(bool mute)
@@ -61,7 +61,7 @@ index 5dd8a3d..235df94 100644
      void setObserver(
              std::shared_ptr<avsCommon::utils::mediaPlayer::MediaPlayerObserverInterface> playerObserver) override;
 -
-+    void setVolume(double vol) override;
++    void setVolume(int vol) override;
 +    void setMute(bool mute) override;
  private:
      /// Observer to notify of state changes.
@@ -75,7 +75,7 @@ index e92f8d8..1fb874e 100644
      m_observer = playerObserver;
  }
 +
-+void TestMediaPlayer::setVolume(double vol)
++void TestMediaPlayer::setVolume(int vol)
 +{
 +}
 +void TestMediaPlayer::setMute(bool mute)
@@ -93,7 +93,7 @@ index a1519fe..c221914 100644
      avsCommon::utils::mediaPlayer::MediaPlayerStatus resume() override;
      int64_t getOffsetInMilliseconds() override;
      void setObserver(std::shared_ptr<avsCommon::utils::mediaPlayer::MediaPlayerObserverInterface> observer) override;
-+    void setVolume(double vol) override;
++    void setVolume(int vol) override;
 +    void setMute(bool mute) override;
      /// @}
 
@@ -106,7 +106,7 @@ index 212f725..da7e4e4 100644
      }
  }
 
-+void MediaPlayer::setVolume(double vol)
++void MediaPlayer::setVolume(int vol)
 +{
 +}
 +void MediaPlayer::setMute(bool mute)
