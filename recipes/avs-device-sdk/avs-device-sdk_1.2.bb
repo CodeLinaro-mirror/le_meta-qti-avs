@@ -8,8 +8,10 @@ LIC_FILES_CHKSUM = "file://LICENSE.txt;md5=d92e60ee98664c54f68aa515a6169708 \
                     file://ThirdParty/googletest-release-1.8.0/googletest/LICENSE;md5=cbbd27594afd089daa160d3a16dd515a"
 
 SRC_URI = "https://github.com/alexa/avs-device-sdk/archive/v${PV}.tar.gz \
+           file://0133445949_1512522979_TTSLoop.patch \
            file://0001-Add-EXPECTING_SPEECH-state.patch \
-           file://0001-Adding-QTI-changes-in-MediaPlayer.patch "
+           file://0001-Adding-QTI-changes-in-MediaPlayer.patch \
+           file://0001-Increase-short-timeout.patch "
 
 SRC_URI[md5sum] = "a5774f324ccba6efae4853ff27d796fa"
 SRC_URI[sha256sum] = "614c363c13174b48aa729e0b9bae4494fa48e783e8c6c2c7dff7049d99708e15"
