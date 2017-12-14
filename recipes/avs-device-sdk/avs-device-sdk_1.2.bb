@@ -7,16 +7,12 @@ LIC_FILES_CHKSUM = "file://LICENSE.txt;md5=d92e60ee98664c54f68aa515a6169708 \
                     file://ThirdParty/googletest-release-1.8.0/googlemock/scripts/generator/LICENSE;md5=2c0b90db7465231447cf2dd2e8163333 \
                     file://ThirdParty/googletest-release-1.8.0/googletest/LICENSE;md5=cbbd27594afd089daa160d3a16dd515a"
 
-SRC_URI = "https://github.com/alexa/avs-device-sdk/archive/v1.0.2.tar.gz \
-           file://0001-Adding-setVolume-and-setMute-in-MediaPlayerInterface.patch \
-           file://0001-Adding-Speaker-Capability-Agent.patch \
+SRC_URI = "https://github.com/alexa/avs-device-sdk/archive/v${PV}.tar.gz \
            file://0001-Add-EXPECTING_SPEECH-state.patch \
-           file://0001-Fix-for-StopCapture-issue.patch \
-           file://0001-Fix-for-focus-issue-in-AudioPlayer-play-directive.patch \
            file://0001-Adding-QTI-changes-in-MediaPlayer.patch "
 
-SRC_URI[md5sum] = "5c80ec6c7676ef1839ded4ce403d479e"
-SRC_URI[sha256sum] = "473f6f4b6252f99530168ca3ed52bfed4ea8c2fb1ac4cf3d781deaed26f4dbc8"
+SRC_URI[md5sum] = "a5774f324ccba6efae4853ff27d796fa"
+SRC_URI[sha256sum] = "614c363c13174b48aa729e0b9bae4494fa48e783e8c6c2c7dff7049d99708e15"
 
 inherit cmake
 
@@ -32,6 +28,9 @@ DEPENDS += "gstreamer1.0 gstreamer1.0-plugins-base gst-plugins"
 
 # Specify any options you want to pass to cmake using EXTRA_OECMAKE:
 EXTRA_OECMAKE = "-DGSTREAMER_MEDIA_PLAYER=ON \
+                 -DACSDK_DEBUG_LOG_ENABLED=ON \
+                 -DACSDK_EXCLUDE_TEST_FROM_ALL=ON \
+                 -DCMAKE_BUILD_TYPE=Debug \
                  -DSYSROOT_DIR=${PKG_CONFIG_SYSROOT_DIR}"
 
 FILES_${PN} += "${libdir}/lib*.so \
@@ -40,3 +39,4 @@ FILES_${PN} += "${libdir}/lib*.so \
 FILES_${PN}-dbg  += "${libdir}/.debug/lib*.so \
                    ${bindir}/.debug/*"
 FILES_SOLIBSDEV = ""
+

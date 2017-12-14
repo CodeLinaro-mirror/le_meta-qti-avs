@@ -1,3 +1,3 @@
 require apq8017-base-image.inc
 
-#Enabling GStreamer Core
+IMAGE_INSTALL += "lib32-avs-device-sdk"
