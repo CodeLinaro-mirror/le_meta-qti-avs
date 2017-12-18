@@ -1,0 +1,46 @@
+From b42036f63d3b45ab9d4e5d296c2387ffdaffa914 Mon Sep 17 00:00:00 2001
+From: Prashanth Vadde <pvadde@codeaurora.org>
+Date: Thu, 21 Sep 2017 11:09:25 +0530
+Subject: [PATCH 1/1] Fix for focus issue in AudioPlayer play directive
+
+Change-Id: If0de8fc73a89d4ebcca1ce8b823d266eff33ea80
+---
+ .../CapabilityAgents/AudioPlayer/src/AudioPlayer.cpp | 20 +++++++++++---------
+ 1 file changed, 11 insertions(+), 9 deletions(-)
+
+diff --git a/CapabilityAgents/AudioPlayer/src/AudioPlayer.cpp b/CapabilityAgents/AudioPlayer/src/AudioPlayer.cpp
+index 80f79b5..ee4f347 100644
+--- a/CapabilityAgents/AudioPlayer/src/AudioPlayer.cpp
++++ b/CapabilityAgents/AudioPlayer/src/AudioPlayer.cpp
+@@ -693,17 +693,19 @@ void AudioPlayer::executePlay(PlayBehavior playBehavior, const AudioItem& audioI
+     if (m_starting || PlayerActivity::PLAYING == m_currentActivity) {
+         return;
+     }
+-    
++
++    ACSDK_DEBUG9(LX("AudioPlayer::executePlay ").d("m_focus", m_focus));
+     if (FocusState::FOREGROUND == m_focus) {
+         playNextItem();
+-    } else if (!m_focusManager->acquireChannel(CHANNEL_NAME, shared_from_this(), ACTIVITY_ID)) {
+-        ACSDK_ERROR(LX("executePlayFailed")
+-                .d("reason", "CouldNotAcquireChannel"));
+-        sendPlaybackFailedEvent(
+-                m_token,
+-                ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR,
+-                std::string("Could not acquire ") + CHANNEL_NAME + " for " + ACTIVITY_ID);
+-        return;
++    }
++    else if (m_focus == FocusState::NONE) {
++        ACSDK_DEBUG9(LX("m_focus == avsCommon::avs::FocusState::NONE - acquireChannel() "));
++        if (!m_focusManager->acquireChannel(CHANNEL_NAME, shared_from_this(), ACTIVITY_ID)) {
++            ACSDK_ERROR(LX("executePlayFailed") .d("reason", "CouldNotAcquireChannel"));
++            sendPlaybackFailedEvent(m_token, ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR,
++                    std::string("Could not acquire ") + CHANNEL_NAME + " for " + ACTIVITY_ID);
++            return;
++        }
+     }
+ 
+     m_starting = true;
+-- 
+1.9.1
+
