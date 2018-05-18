@@ -10,7 +10,8 @@ LIC_FILES_CHKSUM = "file://LICENSE.txt;md5=d92e60ee98664c54f68aa515a6169708 \
 SRC_URI = "https://github.com/alexa/avs-device-sdk/archive/v${PV}.tar.gz \
            file://0001-Add-EXPECTING_SPEECH-state.patch \
            file://0001-Adding-QTI-changes-in-MediaPlayer.patch \
-           file://0001-Adding-QTI-SpeakerManager-changes.patch"
+           file://0001-Adding-QTI-SpeakerManager-changes.patch \
+           file://0001-Fix-for-IDLE-wait-timeout.patch"
 
 SRC_URI[md5sum] = "d0cdba81b75d8dd304c10bf4663fb201"
 SRC_URI[sha256sum] = "c63ae1b031f2b4ce037441e7e9910d05405b540fe6668e156d32c56d5dfa7492"
