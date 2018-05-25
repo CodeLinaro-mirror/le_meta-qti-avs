@@ -1,18 +1,15 @@
-From 8a9a6293785a10e89f3d4ff2cf519c276b79f2db Mon Sep 17 00:00:00 2001
+From 861c3c96533967a3e54b9bb6b428dbb7d9cc6db7 Mon Sep 17 00:00:00 2001
 From: Abhinav Asati <asatiabhi@codeaurora.org>
-Date: Fri, 18 May 2018 16:34:02 +0530
+Date: Fri, 25 May 2018 18:40:33 +0530
 Subject: [PATCH] Fix for IDLE wait timeout
 
-This increases the wait time to 2sec from current
-200ms for allowing state changes.
-
-Change-Id: Ia6c0c9145c27de801a54297bed32373d74903ab2
+Change-Id: I1c330b613dc3b5d93ecd650db228f0ee827f8913
 ---
  AVSCommon/AVS/src/DialogUXStateAggregator.cpp | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/AVSCommon/AVS/src/DialogUXStateAggregator.cpp b/AVSCommon/AVS/src/DialogUXStateAggregator.cpp
-index 02707ad..208fb9e 100644
+index 02707ad..144ece4 100644
 --- a/AVSCommon/AVS/src/DialogUXStateAggregator.cpp
 +++ b/AVSCommon/AVS/src/DialogUXStateAggregator.cpp
 @@ -34,7 +34,7 @@ static const std::string TAG("DialogUXStateAggregator");
@@ -20,7 +17,7 @@ index 02707ad..208fb9e 100644
   * A short timeout that is used to avoid going to the IDLE state immediately while waiting for other state changes.
   */
 -static const std::chrono::milliseconds SHORT_TIMEOUT{200};
-+static const std::chrono::milliseconds SHORT_TIMEOUT{2000};
++static const std::chrono::milliseconds SHORT_TIMEOUT{10000};
 
  DialogUXStateAggregator::DialogUXStateAggregator(std::chrono::milliseconds timeoutForThinkingToIdle) :
          m_currentState{DialogUXStateObserverInterface::DialogUXState::IDLE},
