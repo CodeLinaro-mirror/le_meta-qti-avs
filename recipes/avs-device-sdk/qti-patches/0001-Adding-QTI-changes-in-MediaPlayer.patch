@@ -1,18 +1,18 @@
-From dd779ab7730c18bffa22042869c4efb34347c95b Mon Sep 17 00:00:00 2001
-From: Abhinav Asati <asatiabhi@codeaurora.org>
-Date: Thu, 22 Mar 2018 22:48:13 +0530
-Subject: [PATCH] Adding QTI changes in MediaPlayer
+From 9570375ef8c02ec019a63427968e1c20728a7e79 Mon Sep 17 00:00:00 2001
+From: Dipank Jain <dipankj@codeaurora.org>
+Date: Mon, 4 Jun 2018 18:19:29 +0530
+Subject: [PATCH] Adding-QTI-changes-in-MediaPlayer
 
-Change-Id: I12fbe89fb854ccc724b6d93af5d8141297d3038b
+Change-Id: I6c7c14ff731ab3ee1237204e18d3553d4ef53513
 ---
  .../include/MediaPlayer/AttachmentReaderSource.h   |   2 +-
- MediaPlayer/include/MediaPlayer/BaseStreamSource.h |   9 +-
- MediaPlayer/include/MediaPlayer/MediaPlayer.h      |  42 ++
- MediaPlayer/src/AttachmentReaderSource.cpp         |   3 +-
- MediaPlayer/src/BaseStreamSource.cpp               |  91 ++++-
- MediaPlayer/src/CMakeLists.txt                     |   2 +-
- MediaPlayer/src/MediaPlayer.cpp                    | 426 ++++++++++++++++++---
- 7 files changed, 516 insertions(+), 59 deletions(-)
+ MediaPlayer/include/MediaPlayer/BaseStreamSource.h         |   9 +-
+ MediaPlayer/include/MediaPlayer/MediaPlayer.h  |  42 ++
+ MediaPlayer/src/AttachmentReaderSource.cpp  |   3 +-
+ MediaPlayer/src/BaseStreamSource.cpp        |  91 ++++-
+ MediaPlayer/src/CMakeLists.txt              |   2 +-
+ MediaPlayer/src/MediaPlayer.cpp             | 430 ++++++++++++++++++---
+ 7 files changed, 520 insertions(+), 59 deletions(-)
 
 diff --git a/MediaPlayer/include/MediaPlayer/AttachmentReaderSource.h b/MediaPlayer/include/MediaPlayer/AttachmentReaderSource.h
 index d65baf7..373996b 100644
@@ -358,7 +358,7 @@ index c8b92d5..327894d 100644
  # install target
  asdk_install()
 diff --git a/MediaPlayer/src/MediaPlayer.cpp b/MediaPlayer/src/MediaPlayer.cpp
-index 84d97ca..b8648b0 100644
+index 84d97ca..c8b5454 100644
 --- a/MediaPlayer/src/MediaPlayer.cpp
 +++ b/MediaPlayer/src/MediaPlayer.cpp
 @@ -31,6 +31,8 @@
@@ -422,17 +422,21 @@ index 84d97ca..b8648b0 100644
          return mediaPlayer;
      } else {
          return nullptr;
-@@ -157,7 +186,9 @@ std::shared_ptr<MediaPlayer> MediaPlayer::create(
+@@ -157,7 +186,13 @@ std::shared_ptr<MediaPlayer> MediaPlayer::create(
  
  MediaPlayer::~MediaPlayer() {
      ACSDK_DEBUG9(LX("~MediaPlayerCalled"));
 +
      cleanUpSource();
++    if (m_module != NULL) {
++        qahw_unload_module(m_moduleId);
++        m_module=NULL;
++    }
 +
      g_main_loop_quit(m_mainLoop);
      if (m_mainLoopThread.joinable()) {
          m_mainLoopThread.join();
-@@ -201,7 +232,9 @@ MediaPlayer::SourceId MediaPlayer::setSource(std::shared_ptr<std::istream> strea
+@@ -201,7 +236,9 @@ MediaPlayer::SourceId MediaPlayer::setSource(std::shared_ptr<std::istream> strea
  
  MediaPlayer::SourceId MediaPlayer::setSource(const std::string& url, std::chrono::milliseconds offset) {
      ACSDK_DEBUG9(LX("setSourceForUrlCalled").sensitive("url", url));
@@ -442,7 +446,7 @@ index 84d97ca..b8648b0 100644
      auto future = promise.get_future();
      std::function<gboolean()> callback = [this, url, offset, &promise]() {
          handleSetUrlSource(url, offset, &promise);
-@@ -340,6 +373,7 @@ void MediaPlayer::handleSetVolumeInternal(gdouble gstVolume) {
+@@ -340,6 +377,7 @@ void MediaPlayer::handleSetVolumeInternal(gdouble gstVolume) {
  
  void MediaPlayer::handleSetVolume(std::promise<bool>* promise, int8_t volume) {
      ACSDK_DEBUG9(LX("handleSetVolumeCalled"));
@@ -450,7 +454,7 @@ index 84d97ca..b8648b0 100644
      auto toGstVolume =
          Normalizer::create(AVS_SET_VOLUME_MIN, AVS_SET_VOLUME_MAX, GST_SET_VOLUME_MIN, GST_SET_VOLUME_MAX);
      if (!toGstVolume) {
-@@ -362,6 +396,22 @@ void MediaPlayer::handleSetVolume(std::promise<bool>* promise, int8_t volume) {
+@@ -362,6 +400,22 @@ void MediaPlayer::handleSetVolume(std::promise<bool>* promise, int8_t volume) {
      }
  
      handleSetVolumeInternal(gstVolume);
@@ -473,7 +477,7 @@ index 84d97ca..b8648b0 100644
      promise->set_value(true);
  }
  
-@@ -389,16 +439,17 @@ void MediaPlayer::handleAdjustVolume(std::promise<bool>* promise, int8_t delta)
+@@ -389,16 +443,17 @@ void MediaPlayer::handleAdjustVolume(std::promise<bool>* promise, int8_t delta)
          promise->set_value(false);
          return;
      }
@@ -495,7 +499,7 @@ index 84d97ca..b8648b0 100644
      gdouble gstDelta;
      if (!toGstDeltaVolume->normalize(delta, &gstDelta)) {
          ACSDK_ERROR(LX("adjustVolumeFailed").d("reason", "normalizeVolumeFailed"));
-@@ -411,8 +462,23 @@ void MediaPlayer::handleAdjustVolume(std::promise<bool>* promise, int8_t delta)
+@@ -411,8 +466,23 @@ void MediaPlayer::handleAdjustVolume(std::promise<bool>* promise, int8_t delta)
      // If adjustment exceeds bounds, cap at max/min.
      gstVolume = std::min(gstVolume, static_cast<gdouble>(GST_SET_VOLUME_MAX));
      gstVolume = std::max(gstVolume, static_cast<gdouble>(GST_SET_VOLUME_MIN));
@@ -520,7 +524,7 @@ index 84d97ca..b8648b0 100644
      promise->set_value(true);
  }
  
-@@ -432,15 +498,33 @@ bool MediaPlayer::setMute(bool mute) {
+@@ -432,15 +502,33 @@ bool MediaPlayer::setMute(bool mute) {
  
  void MediaPlayer::handleSetMute(std::promise<bool>* promise, bool mute) {
      ACSDK_DEBUG9(LX("handleSetMuteCalled"));
@@ -556,7 +560,7 @@ index 84d97ca..b8648b0 100644
      promise->set_value(true);
  }
  
-@@ -466,11 +550,14 @@ void MediaPlayer::handleGetSpeakerSettings(
+@@ -466,11 +554,14 @@ void MediaPlayer::handleGetSpeakerSettings(
          ACSDK_ERROR(LX("getSpeakerSettingsFailed").d("reason", "nullSettings"));
          promise->set_value(false);
          return;
@@ -572,7 +576,7 @@ index 84d97ca..b8648b0 100644
  
      auto toAVSVolume =
          Normalizer::create(GST_SET_VOLUME_MIN, GST_SET_VOLUME_MAX, AVS_SET_VOLUME_MIN, AVS_SET_VOLUME_MAX);
-@@ -481,9 +568,9 @@ void MediaPlayer::handleGetSpeakerSettings(
+@@ -481,9 +572,9 @@ void MediaPlayer::handleGetSpeakerSettings(
      }
  
      gdouble avsVolume;
@@ -585,7 +589,7 @@ index 84d97ca..b8648b0 100644
  
      /// A part of GStreamer crash fix for zero volume on PCM data
      mute = m_isMuted;
-@@ -547,7 +634,18 @@ MediaPlayer::MediaPlayer(
+@@ -547,7 +638,18 @@ MediaPlayer::MediaPlayer(
          m_playPending{false},
          m_pausePending{false},
          m_resumePending{false},
@@ -605,7 +609,7 @@ index 84d97ca..b8648b0 100644
  }
  
  bool MediaPlayer::init() {
-@@ -562,42 +660,64 @@ bool MediaPlayer::init() {
+@@ -562,42 +664,64 @@ bool MediaPlayer::init() {
      };
  
      m_mainLoopThread = std::thread(g_main_loop_run, m_mainLoop);
@@ -681,7 +685,7 @@ index 84d97ca..b8648b0 100644
      GstCaps* caps = gst_caps_new_empty_simple("audio/x-raw");
      if (!caps) {
          ACSDK_ERROR(LX("setupPipelineFailed").d("reason", "createCapabilityStructFailed"));
-@@ -610,7 +730,8 @@ bool MediaPlayer::setupPipeline() {
+@@ -610,7 +734,8 @@ bool MediaPlayer::setupPipeline() {
      // Check to see if user has specified an output configuration
      auto configurationRoot =
          ConfigurationNode::getRoot()[MEDIAPLAYER_CONFIGURATION_ROOT_KEY][MEDIAPLAYER_OUTPUT_CONVERSION_ROOT_KEY];
@@ -691,7 +695,7 @@ index 84d97ca..b8648b0 100644
          std::string value;
  
          // Search for output configuration keys
-@@ -656,7 +777,7 @@ bool MediaPlayer::setupPipeline() {
+@@ -656,7 +781,7 @@ bool MediaPlayer::setupPipeline() {
  
      // clean up caps object
      gst_caps_unref(caps);
@@ -700,7 +704,7 @@ index 84d97ca..b8648b0 100644
      /*
       * Certain music sources, specifically Audible, were unable to play properly. With Audible, frames were getting
       * dropped and the audio would play very choppily. For example, in a 10 second chunk, seconds 1-5 would play
-@@ -666,6 +787,14 @@ bool MediaPlayer::setupPipeline() {
+@@ -666,6 +791,14 @@ bool MediaPlayer::setupPipeline() {
       */
      g_object_set(m_pipeline.audioSink, "sync", FALSE, NULL);
  
@@ -715,7 +719,7 @@ index 84d97ca..b8648b0 100644
      m_pipeline.pipeline = gst_pipeline_new("audio-pipeline");
      if (!m_pipeline.pipeline) {
          ACSDK_ERROR(LX("setupPipelineFailed").d("reason", "createPipelineElementFailed"));
-@@ -676,15 +805,16 @@ bool MediaPlayer::setupPipeline() {
+@@ -676,15 +809,16 @@ bool MediaPlayer::setupPipeline() {
      m_busWatchId = gst_bus_add_watch(bus, &MediaPlayer::onBusMessage, this);
      gst_object_unref(bus);
  
@@ -739,7 +743,7 @@ index 84d97ca..b8648b0 100644
      if (m_pipeline.resample != nullptr && m_pipeline.caps != nullptr) {
          // Set up pipeline with the resampler
          gst_bin_add_many(GST_BIN(m_pipeline.pipeline), m_pipeline.resample, m_pipeline.caps, nullptr);
-@@ -712,6 +842,7 @@ bool MediaPlayer::setupPipeline() {
+@@ -712,6 +846,7 @@ bool MediaPlayer::setupPipeline() {
              return false;
          }
      }
@@ -747,7 +751,7 @@ index 84d97ca..b8648b0 100644
  
      return true;
  }
-@@ -723,7 +854,54 @@ void MediaPlayer::tearDownTransientPipelineElements() {
+@@ -723,7 +858,54 @@ void MediaPlayer::tearDownTransientPipelineElements() {
          sendPlaybackStopped();
      }
      m_currentId = ERROR_SOURCE_ID;
@@ -803,7 +807,7 @@ index 84d97ca..b8648b0 100644
      m_offsetManager.clear();
      m_playPending = false;
      m_pausePending = false;
-@@ -737,6 +915,7 @@ void MediaPlayer::tearDownTransientPipelineElements() {
+@@ -737,6 +919,7 @@ void MediaPlayer::tearDownTransientPipelineElements() {
  
  void MediaPlayer::resetPipeline() {
      ACSDK_DEBUG9(LX("resetPipeline"));
@@ -811,7 +815,7 @@ index 84d97ca..b8648b0 100644
      m_pipeline.pipeline = nullptr;
      m_pipeline.appsrc = nullptr;
      m_pipeline.decoder = nullptr;
-@@ -746,6 +925,24 @@ void MediaPlayer::resetPipeline() {
+@@ -746,6 +929,24 @@ void MediaPlayer::resetPipeline() {
      m_pipeline.resample = nullptr;
      m_pipeline.caps = nullptr;
      m_pipeline.audioSink = nullptr;
@@ -836,7 +840,7 @@ index 84d97ca..b8648b0 100644
  }
  
  bool MediaPlayer::queryIsSeekable(bool* isSeekable) {
-@@ -780,12 +977,13 @@ bool MediaPlayer::seek() {
+@@ -780,12 +981,13 @@ bool MediaPlayer::seek() {
                     GST_FORMAT_TIME,  // ns
                     static_cast<GstSeekFlags>(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_KEY_UNIT),
                     std::chrono::duration_cast<std::chrono::nanoseconds>(m_offsetManager.getSeekPoint()).count())) {
@@ -851,7 +855,7 @@ index 84d97ca..b8648b0 100644
      m_offsetManager.clear();
      return seekSuccessful;
  }
-@@ -840,7 +1038,8 @@ void MediaPlayer::onPadAdded(GstElement* decoder, GstPad* pad, gpointer pointer)
+@@ -840,7 +1042,8 @@ void MediaPlayer::onPadAdded(GstElement* decoder, GstPad* pad, gpointer pointer)
  
  void MediaPlayer::handlePadAdded(std::promise<void>* promise, GstElement* decoder, GstPad* pad) {
      ACSDK_DEBUG9(LX("handlePadAddedSignalCalled"));
@@ -861,7 +865,7 @@ index 84d97ca..b8648b0 100644
      promise->set_value();
  }
  
-@@ -850,20 +1049,25 @@ gboolean MediaPlayer::onBusMessage(GstBus* bus, GstMessage* message, gpointer me
+@@ -850,20 +1053,25 @@ gboolean MediaPlayer::onBusMessage(GstBus* bus, GstMessage* message, gpointer me
  
  void MediaPlayer::saveOffsetBeforeTeardown() {
      gint64 position = -1;
@@ -887,7 +891,7 @@ index 84d97ca..b8648b0 100644
  }
  
  gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
-@@ -888,6 +1092,7 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
+@@ -888,6 +1096,7 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
  
                  // Continue playback if there is additional data.
                  if (m_source->hasAdditionalData()) {
@@ -895,7 +899,7 @@ index 84d97ca..b8648b0 100644
                      if (GST_STATE_CHANGE_FAILURE == gst_element_set_state(m_pipeline.pipeline, GST_STATE_NULL)) {
                          const std::string errorMessage{"reason=setPipelineToNullFailed"};
                          ACSDK_ERROR(LX("continuingPlaybackFailed").m(errorMessage));
-@@ -901,8 +1106,10 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
+@@ -901,8 +1110,10 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
                          sendPlaybackError(ErrorType::MEDIA_ERROR_INTERNAL_DEVICE_ERROR, errorMessage);
                          break;
                      }
@@ -906,7 +910,7 @@ index 84d97ca..b8648b0 100644
                  }
              }
              break;
-@@ -989,6 +1196,7 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
+@@ -989,6 +1200,7 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
              ACSDK_DEBUG9(LX("handleBusMessage").d("message", "GST_MESSAGE_BUFFERING").d("percent", bufferPercent));
  
              if (bufferPercent < 100) {
@@ -914,7 +918,7 @@ index 84d97ca..b8648b0 100644
                  if (GST_STATE_CHANGE_FAILURE == gst_element_set_state(m_pipeline.pipeline, GST_STATE_PAUSED)) {
                      std::string error = "pausingOnBufferUnderrunFailed";
                      ACSDK_ERROR(LX(error));
-@@ -999,11 +1207,14 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
+@@ -999,11 +1211,14 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
                  if (m_playbackStartedSent) {
                      m_isBufferUnderrun = true;
                  }
@@ -929,7 +933,7 @@ index 84d97ca..b8648b0 100644
                  bool isSeekable = false;
                  if (queryIsSeekable(&isSeekable)) {
                      m_offsetManager.setIsSeekable(isSeekable);
-@@ -1015,11 +1226,14 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
+@@ -1015,11 +1230,14 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
  
                  if (m_offsetManager.isSeekable() && m_offsetManager.isSeekPointSet()) {
                      seek();
@@ -945,7 +949,7 @@ index 84d97ca..b8648b0 100644
              }
              break;
          }
-@@ -1062,8 +1276,19 @@ void MediaPlayer::handleSetAttachmentReaderSource(
+@@ -1062,8 +1280,19 @@ void MediaPlayer::handleSetAttachmentReaderSource(
      ACSDK_DEBUG(LX("handleSetSourceCalled"));
  
      tearDownTransientPipelineElements();
@@ -966,7 +970,7 @@ index 84d97ca..b8648b0 100644
  
      if (!source) {
          ACSDK_ERROR(LX("handleSetAttachmentReaderSourceFailed").d("reason", "sourceIsNullptr"));
-@@ -1075,14 +1300,25 @@ void MediaPlayer::handleSetAttachmentReaderSource(
+@@ -1075,14 +1304,25 @@ void MediaPlayer::handleSetAttachmentReaderSource(
       * Once the source pad for the decoder has been added, the decoder emits the pad-added signal. Connect the signal
       * to the callback which performs the linking of the decoder source pad to decodedQueue sink pad.
       */
@@ -993,7 +997,7 @@ index 84d97ca..b8648b0 100644
      m_offsetManager.setIsSeekable(true);
      promise->set_value(m_currentId);
  }
-@@ -1094,6 +1330,15 @@ void MediaPlayer::handleSetIStreamSource(
+@@ -1094,6 +1334,15 @@ void MediaPlayer::handleSetIStreamSource(
      ACSDK_DEBUG(LX("handleSetSourceCalled"));
  
      tearDownTransientPipelineElements();
@@ -1009,7 +1013,7 @@ index 84d97ca..b8648b0 100644
  
      std::shared_ptr<SourceInterface> source = IStreamSource::create(this, stream, repeat);
  
-@@ -1180,10 +1425,26 @@ void MediaPlayer::handlePlay(SourceId id, std::promise<bool>* promise) {
+@@ -1180,10 +1429,26 @@ void MediaPlayer::handlePlay(SourceId id, std::promise<bool>* promise) {
      m_playPending = true;
      m_pauseImmediately = false;
      promise->set_value(true);
@@ -1038,7 +1042,7 @@ index 84d97ca..b8648b0 100644
      ACSDK_DEBUG(LX("handlePlay")
                      .d("startingState", gst_element_state_get_name(startingState))
                      .d("stateReturn", gst_element_state_change_return_get_name(stateChange)));
-@@ -1218,7 +1479,13 @@ void MediaPlayer::handleStop(MediaPlayer::SourceId id, std::promise<bool>* promi
+@@ -1218,7 +1483,13 @@ void MediaPlayer::handleStop(MediaPlayer::SourceId id, std::promise<bool>* promi
  
      GstState curState;
      GstState pending;
@@ -1053,7 +1057,7 @@ index 84d97ca..b8648b0 100644
      if (GST_STATE_CHANGE_FAILURE == stateChangeRet) {
          ACSDK_ERROR(LX("handleStopFailed").d("reason", "gstElementGetStateFailure"));
          promise->set_value(false);
-@@ -1237,9 +1504,10 @@ void MediaPlayer::handleStop(MediaPlayer::SourceId id, std::promise<bool>* promi
+@@ -1237,9 +1508,10 @@ void MediaPlayer::handleStop(MediaPlayer::SourceId id, std::promise<bool>* promi
          promise->set_value(false);
          return;
      }
@@ -1065,7 +1069,7 @@ index 84d97ca..b8648b0 100644
          ACSDK_ERROR(LX("handleStopFailed").d("reason", "gstElementSetStateFailure"));
          promise->set_value(false);
      } else {
-@@ -1247,6 +1515,7 @@ void MediaPlayer::handleStop(MediaPlayer::SourceId id, std::promise<bool>* promi
+@@ -1247,6 +1519,7 @@ void MediaPlayer::handleStop(MediaPlayer::SourceId id, std::promise<bool>* promi
           * Based on GStreamer docs, a gst_element_set_state call to change the state to GST_STATE_NULL will never
           * return GST_STATE_CHANGE_ASYNC.
           */
@@ -1073,7 +1077,7 @@ index 84d97ca..b8648b0 100644
          promise->set_value(true);
          if (m_playPending) {
              sendPlaybackStarted();
-@@ -1255,6 +1524,7 @@ void MediaPlayer::handleStop(MediaPlayer::SourceId id, std::promise<bool>* promi
+@@ -1255,6 +1528,7 @@ void MediaPlayer::handleStop(MediaPlayer::SourceId id, std::promise<bool>* promi
          }
          sendPlaybackStopped();
      }
@@ -1081,7 +1085,7 @@ index 84d97ca..b8648b0 100644
  }
  
  void MediaPlayer::handlePause(MediaPlayer::SourceId id, std::promise<bool>* promise) {
-@@ -1283,7 +1553,9 @@ void MediaPlayer::handlePause(MediaPlayer::SourceId id, std::promise<bool>* prom
+@@ -1283,7 +1557,9 @@ void MediaPlayer::handlePause(MediaPlayer::SourceId id, std::promise<bool>* prom
              promise->set_value(false);
              return;
          }
@@ -1091,7 +1095,7 @@ index 84d97ca..b8648b0 100644
          if (GST_STATE_CHANGE_FAILURE == stateChangeRet) {
              ACSDK_ERROR(LX("handlePauseFailed").d("reason", "gstElementSetStateFailure"));
              promise->set_value(false);
-@@ -1305,8 +1577,9 @@ void MediaPlayer::handlePause(MediaPlayer::SourceId id, std::promise<bool>* prom
+@@ -1305,8 +1581,9 @@ void MediaPlayer::handlePause(MediaPlayer::SourceId id, std::promise<bool>* prom
          promise->set_value(false);
          return;
      }
@@ -1102,7 +1106,7 @@ index 84d97ca..b8648b0 100644
      if (GST_STATE_CHANGE_FAILURE == stateChangeRet) {
          ACSDK_ERROR(LX("handlePauseFailed").d("reason", "gstElementSetStateFailure"));
          promise->set_value(false);
-@@ -1351,8 +1624,9 @@ void MediaPlayer::handleResume(MediaPlayer::SourceId id, std::promise<bool>* pro
+@@ -1351,8 +1628,9 @@ void MediaPlayer::handleResume(MediaPlayer::SourceId id, std::promise<bool>* pro
          promise->set_value(false);
          return;
      }
@@ -1113,7 +1117,7 @@ index 84d97ca..b8648b0 100644
      if (GST_STATE_CHANGE_FAILURE == stateChangeRet) {
          ACSDK_ERROR(LX("handleResumeFailed").d("reason", "gstElementSetStateFailure"));
          promise->set_value(false);
-@@ -1440,7 +1714,13 @@ void MediaPlayer::sendPlaybackFinished() {
+@@ -1440,7 +1718,13 @@ void MediaPlayer::sendPlaybackFinished() {
      if (m_currentId == ERROR_SOURCE_ID) {
          return;
      }
@@ -1128,7 +1132,7 @@ index 84d97ca..b8648b0 100644
      m_isPaused = false;
      m_playbackStartedSent = false;
      if (!m_playbackFinishedSent) {
-@@ -1554,5 +1834,59 @@ void MediaPlayer::cleanUpSource() {
+@@ -1554,5 +1838,59 @@ void MediaPlayer::cleanUpSource() {
      }
      m_source.reset();
  }
@@ -1189,5 +1193,5 @@ index 84d97ca..b8648b0 100644
  }  // namespace mediaPlayer
  }  // namespace alexaClientSDK
 -- 
-1.9.1
+2.7.4
 
