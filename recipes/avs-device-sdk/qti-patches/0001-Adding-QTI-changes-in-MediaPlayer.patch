@@ -1,5 +1,5 @@
 From 9570375ef8c02ec019a63427968e1c20728a7e79 Mon Sep 17 00:00:00 2001
-From: Dipank Jain <dipankj@codeaurora.org>
+From: Prashanth Vadde <pvadde@codeaurora.org>
 Date: Mon, 4 Jun 2018 18:19:29 +0530
 Subject: [PATCH] Adding-QTI-changes-in-MediaPlayer
 
@@ -24,9 +24,9 @@ index d65baf7..373996b 100644
          std::shared_ptr<avsCommon::avs::attachment::AttachmentReader> attachmentReader,
 -        const avsCommon::utils::AudioFormat* audioFormat);
 +        const avsCommon::utils::AudioFormat* audioFormat,bool isUrlPlayer);
- 
+
      ~AttachmentReaderSource();
- 
+
 diff --git a/MediaPlayer/include/MediaPlayer/BaseStreamSource.h b/MediaPlayer/include/MediaPlayer/BaseStreamSource.h
 index 4fa251b..734ceb7 100644
 --- a/MediaPlayer/include/MediaPlayer/BaseStreamSource.h
@@ -43,30 +43,30 @@ index 4fa251b..734ceb7 100644
 @@ -132,6 +132,8 @@ private:
       */
      gboolean handleNeedData();
- 
+
 +    gboolean handleSourceFound(GstObject  *prop_object, GParamSpec *prop);
 +
      /**
       * The callback to stop pushing data into the appsrc element.
       *
 @@ -149,6 +151,8 @@ private:
- 
+
      static gboolean onSeekData(GstElement* pipeline, guint64 offset, gpointer source);
- 
+
 +    static void onSourceFound (GstObject  *gstobject, GstObject  *prop_object, GParamSpec *prop, gpointer userData);
 +
      /**
       * The callback for reading data from this instance.
       *
 @@ -189,6 +193,9 @@ private:
- 
+
      /// ID of idle callback to handle enough data.
      guint m_enoughDataCallbackId;
 +
 +    guint m_sourceFoundCallbackId;
 +
  };
- 
+
  }  // namespace mediaPlayer
 diff --git a/MediaPlayer/include/MediaPlayer/MediaPlayer.h b/MediaPlayer/include/MediaPlayer/MediaPlayer.h
 index 8b143b1..67524d5 100644
@@ -87,20 +87,20 @@ index 8b143b1..67524d5 100644
 +    QTIMEDIAPLAYER_SESSION_DEEP_BUFFER,
 +    QTIMEDIAPLAYER_SESSION_DIRECT_PCM,
 +} qtiMediaPlayerSessionType;
- 
+
  namespace alexaClientSDK {
  namespace mediaPlayer {
 @@ -123,6 +134,7 @@ public:
      /// @}
- 
+
      void doShutdown() override;
 +    static int getCurrentDeviceId();
- 
+
  private:
      /**
 @@ -469,6 +481,14 @@ private:
      bool queryIsSeekable(bool* isSeekable);
- 
+
      /**
 +     * Used to obtain the current buffering status of the pipeline.
 +     *
@@ -116,7 +116,7 @@ index 8b143b1..67524d5 100644
 @@ -496,6 +516,10 @@ private:
       */
      void saveOffsetBeforeTeardown();
- 
+
 +    bool setupUrlPipeline();
 +    void readAudioConf();
 +    void writeAudioConf();
@@ -125,7 +125,7 @@ index 8b143b1..67524d5 100644
       * Destructs the @c m_source with proper steps.
       */
 @@ -566,6 +590,24 @@ private:
- 
+
      /// Stream offset before we teardown the pipeline
      std::chrono::milliseconds m_offsetBeforeTeardown;
 +
@@ -147,7 +147,7 @@ index 8b143b1..67524d5 100644
 +   pthread_mutex_t m_lock;
 +   static int m_currentDeviceId;
  };
- 
+
  }  // namespace mediaPlayer
 diff --git a/MediaPlayer/src/AttachmentReaderSource.cpp b/MediaPlayer/src/AttachmentReaderSource.cpp
 index d08b2ec..b5a9b14 100644
@@ -171,17 +171,17 @@ index bd31fcf..375ef13 100644
 @@ -40,6 +40,7 @@ static const std::string TAG("BaseStreamSource");
  /// The interval to wait (in milliseconds) between successive attempts to read audio data when none is available.
  static const guint RETRY_INTERVALS_MILLISECONDS[] = {0, 10, 10, 10, 20, 20, 50, 100};
- 
+
 +#if 0
  /**
   * Method that returns a string to be used in CAPS negotiation (generating right PADS between gstreamer elements based
   * on audio data.) For raw PCM data without header audioFormat information needs to be passed explicitly for a
 @@ -82,9 +83,11 @@ static std::string getCapsString(const AudioFormat& audioFormat) {
- 
+
      return caps.str();
  }
 +#endif
- 
+
  BaseStreamSource::BaseStreamSource(PipelineInterface* pipeline, const std::string& className) :
          SourceInterface(className),
 +        m_isUrlPlayer{false},
@@ -196,12 +196,12 @@ index bd31fcf..375ef13 100644
 +        m_enoughDataCallbackId{0},
 +        m_sourceFoundCallbackId{0} {
  }
- 
+
  BaseStreamSource::~BaseStreamSource() {
 @@ -108,10 +112,12 @@ BaseStreamSource::~BaseStreamSource() {
          }
          m_pipeline->setAppSrc(nullptr);
- 
+
 -        if (m_pipeline->getDecoder()) {
 -            gst_bin_remove(GST_BIN(m_pipeline->getPipeline()), GST_ELEMENT(m_pipeline->getDecoder()));
 +        if(!m_isUrlPlayer){
@@ -216,7 +216,7 @@ index bd31fcf..375ef13 100644
          std::lock_guard<std::mutex> lock(m_callbackIdMutex);
 @@ -126,13 +132,22 @@ BaseStreamSource::~BaseStreamSource() {
  }
- 
+
  bool BaseStreamSource::init(const AudioFormat* audioFormat) {
 +    if(m_isUrlPlayer){
 +        ACSDK_DEBUG9(LX("Creating Playbin for URL"));
@@ -236,7 +236,7 @@ index bd31fcf..375ef13 100644
 -
 +#if 0
      GstCaps* audioCaps = nullptr;
- 
+
      if (audioFormat) {
 @@ -147,7 +162,7 @@ bool BaseStreamSource::init(const AudioFormat* audioFormat) {
      } else {
@@ -264,7 +264,7 @@ index bd31fcf..375ef13 100644
 +    }
      return true;
  }
- 
+
 @@ -232,6 +247,7 @@ void BaseStreamSource::signalEndOfData() {
                          .d("result", gst_flow_get_name(flowRet)));
      }
@@ -272,11 +272,11 @@ index bd31fcf..375ef13 100644
 +    close();
      clearOnReadDataHandler();
  }
- 
+
 @@ -289,6 +305,26 @@ void BaseStreamSource::clearOnReadDataHandler() {
      m_sourceId = 0;
  }
- 
+
 +void BaseStreamSource::onSourceFound (GstObject  *gstobject, GstObject  *prop_object, GParamSpec *prop, gpointer userData)
 +{
 +    ACSDK_DEBUG9(LX("onSourceFound"));
@@ -303,7 +303,7 @@ index bd31fcf..375ef13 100644
 @@ -327,6 +363,43 @@ gboolean BaseStreamSource::handleEnoughData() {
      return false;
  }
- 
+
 +gboolean BaseStreamSource::handleSourceFound(GstObject  *prop_object, GParamSpec *prop) {
 +    ACSDK_DEBUG9(LX("handleSourceFoundCalled"));
 +    //std::lock_guard<std::mutex> lock(m_callbackIdMutex);
@@ -351,10 +351,10 @@ index c8b92d5..327894d 100644
 @@ -13,7 +13,7 @@ target_include_directories(MediaPlayer PUBLIC
      "${GST_INCLUDE_DIRS}"
      "${PlaylistParser_SOURCE_DIR}/include")
- 
+
 -target_link_libraries(MediaPlayer "${GST_LDFLAGS}" AVSCommon PlaylistParser)
 +target_link_libraries(MediaPlayer "${GST_LDFLAGS}" AVSCommon PlaylistParser qahw)
- 
+
  # install target
  asdk_install()
 diff --git a/MediaPlayer/src/MediaPlayer.cpp b/MediaPlayer/src/MediaPlayer.cpp
@@ -362,16 +362,16 @@ index 84d97ca..c8b5454 100644
 --- a/MediaPlayer/src/MediaPlayer.cpp
 +++ b/MediaPlayer/src/MediaPlayer.cpp
 @@ -31,6 +31,8 @@
- 
+
  #include "MediaPlayer/MediaPlayer.h"
- 
+
 +#define DEFAULT_VOLUME 3.0
 +#define DEFAULT_DEVICE 2
  namespace alexaClientSDK {
  namespace mediaPlayer {
- 
+
 @@ -63,6 +65,13 @@ static const MediaPlayer::SourceId ERROR_SOURCE_ID = MediaPlayer::ERROR;
- 
+
  /// A value to indicate an unqueued callback. g_idle_add() only returns ids >= 0.
  static const guint UNQUEUED_CALLBACK = guint(0);
 +gchar * MediaPlayer::m_moduleId = NULL;
@@ -381,12 +381,12 @@ index 84d97ca..c8b5454 100644
 +//double MediaPlayer::m_deviceVolume = DEFAULT_VOLUME;
 +//pthread_mutex_t MediaPlayer::m_lock = PTHREAD_MUTEX_INITIALIZER;
 +int MediaPlayer::m_currentDeviceId = DEFAULT_DEVICE;
- 
+
  /**
   * Create a LogEntry using this file's TAG and the specified event string.
 @@ -78,7 +87,18 @@ static const unsigned int TIMEOUT_ZERO_NANOSECONDS(0);
  static const int8_t GST_SET_VOLUME_MIN = 0;
- 
+
  /// GStreamer Volume Element Maximum.
 -static const int8_t GST_SET_VOLUME_MAX = 1;
 +static const int8_t GST_SET_VOLUME_MAX = 10;
@@ -401,7 +401,7 @@ index 84d97ca..c8b5454 100644
 +        6.7, 6.8, 6.9, 7.0, 7.0, 7.1, 7.2, 7.3, 7.3, 7.4,        // Level 70 to 79
 +        7.5, 7.6, 7.7, 7.7, 7.8, 7.9, 8.0, 8.0, 8.1, 8.2,        // Level 80 to 89
 +        8.3, 8.3, 8.4, 8.5, 8.6, 8.6, 8.7, 8.8, 8.9, 8.9, 9.0 }; // Level 90 to 100
- 
+
  /// GStreamer Volume Adjust Minimum.
  static const int8_t GST_ADJUST_VOLUME_MIN = -1;
 @@ -147,8 +167,17 @@ std::shared_ptr<MediaPlayer> MediaPlayer::create(
@@ -423,13 +423,13 @@ index 84d97ca..c8b5454 100644
      } else {
          return nullptr;
 @@ -157,7 +186,13 @@ std::shared_ptr<MediaPlayer> MediaPlayer::create(
- 
+
  MediaPlayer::~MediaPlayer() {
      ACSDK_DEBUG9(LX("~MediaPlayerCalled"));
 +
      cleanUpSource();
 +    if (m_module != NULL) {
-+        qahw_unload_module(m_moduleId);
++        qahw_unload_module(m_module);
 +        m_module=NULL;
 +    }
 +
@@ -437,7 +437,7 @@ index 84d97ca..c8b5454 100644
      if (m_mainLoopThread.joinable()) {
          m_mainLoopThread.join();
 @@ -201,7 +236,9 @@ MediaPlayer::SourceId MediaPlayer::setSource(std::shared_ptr<std::istream> strea
- 
+
  MediaPlayer::SourceId MediaPlayer::setSource(const std::string& url, std::chrono::milliseconds offset) {
      ACSDK_DEBUG9(LX("setSourceForUrlCalled").sensitive("url", url));
 +    std::cout<<"URL "<<url<<std::endl ;
@@ -447,7 +447,7 @@ index 84d97ca..c8b5454 100644
      std::function<gboolean()> callback = [this, url, offset, &promise]() {
          handleSetUrlSource(url, offset, &promise);
 @@ -340,6 +377,7 @@ void MediaPlayer::handleSetVolumeInternal(gdouble gstVolume) {
- 
+
  void MediaPlayer::handleSetVolume(std::promise<bool>* promise, int8_t volume) {
      ACSDK_DEBUG9(LX("handleSetVolumeCalled"));
 +#if 0
@@ -456,7 +456,7 @@ index 84d97ca..c8b5454 100644
      if (!toGstVolume) {
 @@ -362,6 +400,22 @@ void MediaPlayer::handleSetVolume(std::promise<bool>* promise, int8_t volume) {
      }
- 
+
      handleSetVolumeInternal(gstVolume);
 +#endif
 +    m_deviceVolume = volumeTable[volume];
@@ -476,7 +476,7 @@ index 84d97ca..c8b5454 100644
 +
      promise->set_value(true);
  }
- 
+
 @@ -389,16 +443,17 @@ void MediaPlayer::handleAdjustVolume(std::promise<bool>* promise, int8_t delta)
          promise->set_value(false);
          return;
@@ -523,9 +523,9 @@ index 84d97ca..c8b5454 100644
 +    pthread_mutex_unlock(&m_lock);
      promise->set_value(true);
  }
- 
+
 @@ -432,15 +502,33 @@ bool MediaPlayer::setMute(bool mute) {
- 
+
  void MediaPlayer::handleSetMute(std::promise<bool>* promise, bool mute) {
      ACSDK_DEBUG9(LX("handleSetMuteCalled"));
 +#if 0
@@ -534,7 +534,7 @@ index 84d97ca..c8b5454 100644
          promise->set_value(false);
          return;
      }
- 
+
 -    // A fix for GStreamer crashing for zero volume on PCM data
 -    g_object_set(m_pipeline.volume, "volume", mute || m_lastVolume == 0 ? VOLUME_ZERO : m_lastVolume, NULL);
 +    g_object_set(m_pipeline.volume, "mute", static_cast<gboolean>(mute), NULL);
@@ -559,7 +559,7 @@ index 84d97ca..c8b5454 100644
 +    pthread_mutex_unlock(&m_lock);
      promise->set_value(true);
  }
- 
+
 @@ -466,11 +554,14 @@ void MediaPlayer::handleGetSpeakerSettings(
          ACSDK_ERROR(LX("getSpeakerSettingsFailed").d("reason", "nullSettings"));
          promise->set_value(false);
@@ -573,12 +573,12 @@ index 84d97ca..c8b5454 100644
          return;
      }
 +#endif
- 
+
      auto toAVSVolume =
          Normalizer::create(GST_SET_VOLUME_MIN, GST_SET_VOLUME_MAX, AVS_SET_VOLUME_MIN, AVS_SET_VOLUME_MAX);
 @@ -481,9 +572,9 @@ void MediaPlayer::handleGetSpeakerSettings(
      }
- 
+
      gdouble avsVolume;
 -    gdouble gstVolume;
 -    gboolean mute;
@@ -586,7 +586,7 @@ index 84d97ca..c8b5454 100644
 +    gdouble gstVolume=m_deviceVolume;
 +    gboolean mute=m_isMuted;
 +    //g_object_get(m_pipeline.volume, "volume", &gstVolume, "mute", &mute, NULL);
- 
+
      /// A part of GStreamer crash fix for zero volume on PCM data
      mute = m_isMuted;
 @@ -547,7 +638,18 @@ MediaPlayer::MediaPlayer(
@@ -607,11 +607,11 @@ index 84d97ca..c8b5454 100644
 +        if ((name.compare("AlertsMediaPlayer") == 0) || (name.compare("NotificationsMediaPlayer") == 0))
 +            m_sessionType = qtiMediaPlayerSessionType::QTIMEDIAPLAYER_SESSION_DEEP_BUFFER;
  }
- 
+
  bool MediaPlayer::init() {
 @@ -562,42 +664,64 @@ bool MediaPlayer::init() {
      };
- 
+
      m_mainLoopThread = std::thread(g_main_loop_run, m_mainLoop);
 -
 +    m_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -624,7 +624,7 @@ index 84d97ca..c8b5454 100644
 +#endif
      return true;
  }
- 
+
 -bool MediaPlayer::setupPipeline() {
 -    m_pipeline.decodedQueue = gst_element_factory_make("queue", "decodedQueue");
 -    // Do not send signals or messages. Let the decoder buffer messages dictate application logic.
@@ -655,7 +655,7 @@ index 84d97ca..c8b5454 100644
 +    gst_object_unref(bus);
 +    return true;
 +}
- 
+
 +
 +bool MediaPlayer::setupPipeline() {
      m_pipeline.converter = gst_element_factory_make("audioconvert", "converter");
@@ -673,7 +673,7 @@ index 84d97ca..c8b5454 100644
 +#endif
 +    pthread_mutex_lock(&m_lock);
 +    m_pipeline.audioSink = gst_element_factory_make("qahwsink", "audio_sink");
- 
+
 -    m_pipeline.audioSink = gst_element_factory_make("autoaudiosink", "audio_sink");
      if (!m_pipeline.audioSink) {
          ACSDK_ERROR(LX("setupPipelineFailed").d("reason", "createAudioSinkElementFailed"));
@@ -693,10 +693,10 @@ index 84d97ca..c8b5454 100644
 +
 +        if (configurationRoot) {
          std::string value;
- 
+
          // Search for output configuration keys
 @@ -656,7 +781,7 @@ bool MediaPlayer::setupPipeline() {
- 
+
      // clean up caps object
      gst_caps_unref(caps);
 -
@@ -707,7 +707,7 @@ index 84d97ca..c8b5454 100644
 @@ -666,6 +791,14 @@ bool MediaPlayer::setupPipeline() {
       */
      g_object_set(m_pipeline.audioSink, "sync", FALSE, NULL);
- 
+
 +    m_speechSink = &m_pipeline.audioSink;
 +    g_object_set(G_OBJECT(m_pipeline.audioSink),
 +                 "module-handle", m_module,
@@ -722,7 +722,7 @@ index 84d97ca..c8b5454 100644
 @@ -676,15 +809,16 @@ bool MediaPlayer::setupPipeline() {
      m_busWatchId = gst_bus_add_watch(bus, &MediaPlayer::onBusMessage, this);
      gst_object_unref(bus);
- 
+
 -    // Link only the queue, converter, volume, and sink here. Src will be linked in respective source files.
 +    // Link only the volume, converter, and sink here. Src will be linked in respective source files.
      gst_bin_add_many(
@@ -738,7 +738,7 @@ index 84d97ca..c8b5454 100644
 +        ACSDK_ERROR(LX("setupPipelineFailed").d("reason", "createVolumeToConverterToSinkLinkFailed"));
 +        return false;
 +    }
- 
+
 +#if 0
      if (m_pipeline.resample != nullptr && m_pipeline.caps != nullptr) {
          // Set up pipeline with the resampler
@@ -748,7 +748,7 @@ index 84d97ca..c8b5454 100644
          }
      }
 +#endif
- 
+
      return true;
  }
 @@ -723,7 +858,54 @@ void MediaPlayer::tearDownTransientPipelineElements() {
@@ -808,7 +808,7 @@ index 84d97ca..c8b5454 100644
      m_playPending = false;
      m_pausePending = false;
 @@ -737,6 +919,7 @@ void MediaPlayer::tearDownTransientPipelineElements() {
- 
+
  void MediaPlayer::resetPipeline() {
      ACSDK_DEBUG9(LX("resetPipeline"));
 +    pthread_mutex_lock(&m_lock);
@@ -838,7 +838,7 @@ index 84d97ca..c8b5454 100644
 +        return false;
 +    }
  }
- 
+
  bool MediaPlayer::queryIsSeekable(bool* isSeekable) {
 @@ -780,12 +981,13 @@ bool MediaPlayer::seek() {
                     GST_FORMAT_TIME,  // ns
@@ -856,7 +856,7 @@ index 84d97ca..c8b5454 100644
      return seekSuccessful;
  }
 @@ -840,7 +1042,8 @@ void MediaPlayer::onPadAdded(GstElement* decoder, GstPad* pad, gpointer pointer)
- 
+
  void MediaPlayer::handlePadAdded(std::promise<void>* promise, GstElement* decoder, GstPad* pad) {
      ACSDK_DEBUG9(LX("handlePadAddedSignalCalled"));
 -    gst_element_link(decoder, m_pipeline.decodedQueue);
@@ -864,9 +864,9 @@ index 84d97ca..c8b5454 100644
 +    gst_element_link(decoder, converter);
      promise->set_value();
  }
- 
+
 @@ -850,20 +1053,25 @@ gboolean MediaPlayer::onBusMessage(GstBus* bus, GstMessage* message, gpointer me
- 
+
  void MediaPlayer::saveOffsetBeforeTeardown() {
      gint64 position = -1;
 +    if(m_pipeline.pipeline) {
@@ -889,10 +889,10 @@ index 84d97ca..c8b5454 100644
 +    std::cout<<"m_offsetBeforeTeardown = "<<m_offsetBeforeTeardown.count()<<std::endl;
 +    }
  }
- 
+
  gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
 @@ -888,6 +1096,7 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
- 
+
                  // Continue playback if there is additional data.
                  if (m_source->hasAdditionalData()) {
 +                    pthread_mutex_lock(&m_lock);
@@ -912,7 +912,7 @@ index 84d97ca..c8b5454 100644
              break;
 @@ -989,6 +1200,7 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
              ACSDK_DEBUG9(LX("handleBusMessage").d("message", "GST_MESSAGE_BUFFERING").d("percent", bufferPercent));
- 
+
              if (bufferPercent < 100) {
 +#if 0
                  if (GST_STATE_CHANGE_FAILURE == gst_element_set_state(m_pipeline.pipeline, GST_STATE_PAUSED)) {
@@ -934,7 +934,7 @@ index 84d97ca..c8b5454 100644
                  if (queryIsSeekable(&isSeekable)) {
                      m_offsetManager.setIsSeekable(isSeekable);
 @@ -1015,11 +1230,14 @@ gboolean MediaPlayer::handleBusMessage(GstMessage* message) {
- 
+
                  if (m_offsetManager.isSeekable() && m_offsetManager.isSeekPointSet()) {
                      seek();
 -                } else if (GST_STATE_CHANGE_FAILURE == gst_element_set_state(m_pipeline.pipeline, GST_STATE_PLAYING)) {
@@ -951,7 +951,7 @@ index 84d97ca..c8b5454 100644
          }
 @@ -1062,8 +1280,19 @@ void MediaPlayer::handleSetAttachmentReaderSource(
      ACSDK_DEBUG(LX("handleSetSourceCalled"));
- 
+
      tearDownTransientPipelineElements();
 +    //m_sessionType = qtiMediaPlayerSessionType::QTIMEDIAPLAYER_SESSION_DIRECT_PCM; // Setting this in constructor
 +    if(!m_pipeline.pipeline){
@@ -964,10 +964,10 @@ index 84d97ca..c8b5454 100644
 +        }
 +    }
 +    std::shared_ptr<SourceInterface> source = AttachmentReaderSource::create(this, reader, audioFormat, m_isLive);
- 
+
 -    std::shared_ptr<SourceInterface> source = AttachmentReaderSource::create(this, reader, audioFormat);
 +    //std::shared_ptr<SourceInterface> source = AttachmentReaderSource::create(this, reader, audioFormat);
- 
+
      if (!source) {
          ACSDK_ERROR(LX("handleSetAttachmentReaderSourceFailed").d("reason", "sourceIsNullptr"));
 @@ -1075,14 +1304,25 @@ void MediaPlayer::handleSetAttachmentReaderSource(
@@ -999,7 +999,7 @@ index 84d97ca..c8b5454 100644
  }
 @@ -1094,6 +1334,15 @@ void MediaPlayer::handleSetIStreamSource(
      ACSDK_DEBUG(LX("handleSetSourceCalled"));
- 
+
      tearDownTransientPipelineElements();
 +    //m_sessionType = qtiMediaPlayerSessionType::QTIMEDIAPLAYER_SESSION_DEEP_BUFFER;  // Setting this in constructor
 +    if(!m_pipeline.pipeline){
@@ -1010,9 +1010,9 @@ index 84d97ca..c8b5454 100644
 +        }
 +
 +    }
- 
+
      std::shared_ptr<SourceInterface> source = IStreamSource::create(this, stream, repeat);
- 
+
 @@ -1180,10 +1429,26 @@ void MediaPlayer::handlePlay(SourceId id, std::promise<bool>* promise) {
      m_playPending = true;
      m_pauseImmediately = false;
@@ -1043,7 +1043,7 @@ index 84d97ca..c8b5454 100644
                      .d("startingState", gst_element_state_get_name(startingState))
                      .d("stateReturn", gst_element_state_change_return_get_name(stateChange)));
 @@ -1218,7 +1483,13 @@ void MediaPlayer::handleStop(MediaPlayer::SourceId id, std::promise<bool>* promi
- 
+
      GstState curState;
      GstState pending;
 -    auto stateChangeRet = gst_element_get_state(m_pipeline.pipeline, &curState, &pending, TIMEOUT_ZERO_NANOSECONDS);
@@ -1083,7 +1083,7 @@ index 84d97ca..c8b5454 100644
      }
 +    m_isLive = false;
  }
- 
+
  void MediaPlayer::handlePause(MediaPlayer::SourceId id, std::promise<bool>* promise) {
 @@ -1283,7 +1557,9 @@ void MediaPlayer::handlePause(MediaPlayer::SourceId id, std::promise<bool>* prom
              promise->set_value(false);
@@ -1192,6 +1192,6 @@ index 84d97ca..c8b5454 100644
 +
  }  // namespace mediaPlayer
  }  // namespace alexaClientSDK
--- 
+--
 2.7.4
 
