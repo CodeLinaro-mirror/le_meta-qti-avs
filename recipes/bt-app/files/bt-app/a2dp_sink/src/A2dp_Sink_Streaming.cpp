@@ -1079,8 +1079,6 @@ void A2dp_Sink_Streaming::ConfigureAudioHal() {
 }
 
 void A2dp_Sink_Streaming::CloseAudioStream() {
-	playerRegister=false;
-	playerRegisterOnce=true;
 #if (defined BT_AUDIO_HAL_INTEGRATION)
     qahw_module_handle_t* audio_device;
     if (pBTAM != NULL) {
