@@ -1,15 +1,29 @@
-From 861c3c96533967a3e54b9bb6b428dbb7d9cc6db7 Mon Sep 17 00:00:00 2001
+From 11aad8db1896fafac0857af01ab30e46c07809d2 Mon Sep 17 00:00:00 2001
 From: Abhinav Asati <asatiabhi@codeaurora.org>
 Date: Fri, 25 May 2018 18:40:33 +0530
 Subject: [PATCH] Fix for IDLE wait timeout
 
 Change-Id: I1c330b613dc3b5d93ecd650db228f0ee827f8913
 ---
- AVSCommon/AVS/src/DialogUXStateAggregator.cpp | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
+ AVSCommon/AVS/include/AVSCommon/AVS/DialogUXStateAggregator.h | 2 +-
+ AVSCommon/AVS/src/DialogUXStateAggregator.cpp                 | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
 
+diff --git a/AVSCommon/AVS/include/AVSCommon/AVS/DialogUXStateAggregator.h b/AVSCommon/AVS/include/AVSCommon/AVS/DialogUXStateAggregator.h
+index 85b0d89..b619b15 100644
+--- a/AVSCommon/AVS/include/AVSCommon/AVS/DialogUXStateAggregator.h
++++ b/AVSCommon/AVS/include/AVSCommon/AVS/DialogUXStateAggregator.h
+@@ -48,7 +48,7 @@ public:
+      * @param timeoutForThinkingToIdle This timeout will be used to time out from the THINKING state in case no messages
+      * arrive from AVS.
+      */
+-    DialogUXStateAggregator(std::chrono::milliseconds timeoutForThinkingToIdle = std::chrono::seconds{5});
++    DialogUXStateAggregator(std::chrono::milliseconds timeoutForThinkingToIdle = std::chrono::seconds{10});
+
+     /**
+      * Adds an observer to be notified of UX state changes.
 diff --git a/AVSCommon/AVS/src/DialogUXStateAggregator.cpp b/AVSCommon/AVS/src/DialogUXStateAggregator.cpp
-index 02707ad..144ece4 100644
+index 02707ad..208fb9e 100644
 --- a/AVSCommon/AVS/src/DialogUXStateAggregator.cpp
 +++ b/AVSCommon/AVS/src/DialogUXStateAggregator.cpp
 @@ -34,7 +34,7 @@ static const std::string TAG("DialogUXStateAggregator");
@@ -17,7 +31,7 @@ index 02707ad..144ece4 100644
   * A short timeout that is used to avoid going to the IDLE state immediately while waiting for other state changes.
   */
 -static const std::chrono::milliseconds SHORT_TIMEOUT{200};
-+static const std::chrono::milliseconds SHORT_TIMEOUT{10000};
++static const std::chrono::milliseconds SHORT_TIMEOUT{2000};
 
  DialogUXStateAggregator::DialogUXStateAggregator(std::chrono::milliseconds timeoutForThinkingToIdle) :
          m_currentState{DialogUXStateObserverInterface::DialogUXState::IDLE},
