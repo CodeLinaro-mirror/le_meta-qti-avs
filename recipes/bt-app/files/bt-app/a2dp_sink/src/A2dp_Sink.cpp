@@ -50,6 +50,7 @@ using std::string;
 
 A2dp_Sink *pA2dpSink = NULL;
 A2dp_Sink_Streaming *pA2dpSinkStream;
+int num_codec_configs = 0;
 extern Avrcp *pAvrcp;
 #if 0
 extern void flush_relay_data(void);
@@ -73,19 +74,20 @@ extern "C" {
 #define AAC_PARAM_LEN 2
 
 static btav_codec_configuration_t a2dpSnkCodecList[MAX_NUM_CODEC_CONFIGS];
+static char* codec_list = "";
 
 static const char * valid_codecs[] = {
     "aac",
     "mp3",
     "sbc",
-    "aptx"
+    //"aptx"//Removed aptx due to audio playback issues
 };
 
 static uint8_t valid_codec_values[] = {
     A2DP_SINK_AUDIO_CODEC_AAC,
     A2DP_SINK_AUDIO_CODEC_MP3,
     A2DP_SINK_AUDIO_CODEC_SBC,
-    A2DP_SINK_AUDIO_CODEC_APTX,
+    //A2DP_SINK_AUDIO_CODEC_APTX, //Removed aptx due to audio playback issues
 };
 
 static const char * valid_sbc_freq[] = {
@@ -285,6 +287,8 @@ static int ParseUserInput (char *input, char output[][COMMAND_ARG_SIZE]) {
     int param_count = 0;
     bool status = false;
 
+    fprintf(stdout, "~~~~~~~~ ENTER - ParseUserInput ~~~~~~~");
+
     if (input == NULL || output == NULL)
         return 0;
 
@@ -309,7 +313,32 @@ static int ParseUserInput (char *input, char output[][COMMAND_ARG_SIZE]) {
 
 static bool A2dpCodecList(char *codec_param_list, int *num_codec_configs)
 {
+    fprintf(stdout, "~~~~~~~~ ENTER - A2dpCodecList ~~~~~~~");
     int i = 0, j = 0, k = 0;
+
+    a2dpSnkCodecList[k].codec_type = A2DP_SINK_AUDIO_CODEC_SBC;
+    a2dpSnkCodecList[k++].codec_config.sbc_config.samp_freq = SBC_SAMP_FREQ_44;
+
+    a2dpSnkCodecList[k].codec_type = A2DP_SINK_AUDIO_CODEC_AAC;
+    a2dpSnkCodecList[k].codec_config.aac_config.obj_type = valid_aac_obj_type_values[0];
+    a2dpSnkCodecList[k++].codec_config.aac_config.sampling_freq = AAC_SAMP_FREQ_24000;
+
+    a2dpSnkCodecList[k].codec_type = A2DP_SINK_AUDIO_CODEC_AAC;
+    a2dpSnkCodecList[k].codec_config.aac_config.obj_type = valid_aac_obj_type_values[1];
+    a2dpSnkCodecList[k++].codec_config.aac_config.sampling_freq = AAC_SAMP_FREQ_44100;
+
+    a2dpSnkCodecList[k].codec_type = A2DP_SINK_AUDIO_CODEC_MP3;
+    a2dpSnkCodecList[k].codec_config.mp3_config.layer = valid_mp3_layer_values[2];
+    a2dpSnkCodecList[k++].codec_config.mp3_config.sampling_freq = valid_mp3_freq_values[2];
+
+    a2dpSnkCodecList[k].codec_type = A2DP_SINK_AUDIO_CODEC_MP3;
+    a2dpSnkCodecList[k].codec_config.mp3_config.layer = valid_mp3_layer_values[2];
+    a2dpSnkCodecList[k++].codec_config.mp3_config.sampling_freq = valid_mp3_freq_values[3];
+
+    *num_codec_configs = k;
+    fprintf(stdout, "~~~~~~~~ EXIT - A2dpCodecList ~~~~~~~ num_codec_configs = %d", *num_codec_configs);
+    return true;
+#if 0
     char output_list[COMMAND_ARG_SIZE][COMMAND_ARG_SIZE];
     int codec_params_list_size;
 
@@ -406,24 +435,25 @@ static bool A2dpCodecList(char *codec_param_list, int *num_codec_configs)
                     valid_sbc_freq_values[i];
                 j ++;
                 break;
-            case A2DP_SINK_AUDIO_CODEC_APTX:
-                /* check number of parameters passed are ok or not */
-                if (j + APTX_PARAM_LEN > codec_params_list_size + 1) {
-                    fprintf(stdout, "Invalid APTX Parameters passed\n");
-                    return false;
-                }
-                i = find_str_in_list(output_list[j], valid_aptx_freq,
-                    _ARRAYSIZE(valid_aptx_freq));
-                if (i >= _ARRAYSIZE(valid_aptx_freq)) {
-                    fprintf(stdout, "Invalid APTX Sampling Freq: %s\n",
-                        output_list[j]);
-                    print_help(&variable_list[4]);
-                    return false;
-                }
-                a2dpSnkCodecList[k].codec_config.aptx_config.sampling_freq =
-                    valid_aptx_freq_values[i];
-                j ++;
-                break;
+            ////Removed aptx due to audio playback issues
+            // case A2DP_SINK_AUDIO_CODEC_APTX:
+                // /* check number of parameters passed are ok or not */
+                // if (j + APTX_PARAM_LEN > codec_params_list_size + 1) {
+                    // fprintf(stdout, "Invalid APTX Parameters passed\n");
+                    // return false;
+                // }
+                // i = find_str_in_list(output_list[j], valid_aptx_freq,
+                    // _ARRAYSIZE(valid_aptx_freq));
+                // if (i >= _ARRAYSIZE(valid_aptx_freq)) {
+                    // fprintf(stdout, "Invalid APTX Sampling Freq: %s\n",
+                        // output_list[j]);
+                    // print_help(&variable_list[4]);
+                    // return false;
+                // }
+                // a2dpSnkCodecList[k].codec_config.aptx_config.sampling_freq =
+                    // valid_aptx_freq_values[i];
+                // j ++;
+                // break;
         }
         k++;
         if (k >= MAX_NUM_CODEC_CONFIGS) {
@@ -435,13 +465,13 @@ static bool A2dpCodecList(char *codec_param_list, int *num_codec_configs)
     *num_codec_configs = k;
     fprintf(stdout, "num_codec_configs  = %d\n", *num_codec_configs);
     return true;
+#endif
 }
 
 void BtA2dpSinkMsgHandler(void *msg) {
     BtEvent* pEvent = NULL;
     BtEvent* pCleanupEvent = NULL;
     BtEvent *pCleanupSinkStreaming = NULL;
-    int num_codec_configs = 0;
     if(!msg) {
         printf("Msg is NULL, return.\n");
         return;
@@ -541,6 +571,7 @@ bool GetCodecInfoByAddr(bt_bdaddr_t* bd_addr, uint16_t *dev_codec_type, btav_cod
 }
 
 static void bta2dp_connection_state_callback(btav_connection_state_t state, bt_bdaddr_t* bd_addr) {
+    fprintf(stdout, "~~~~~~~~ ENTER - bta2dp_connection_state_callback ~~~~~~~");
     ALOGD(LOGTAG " Connection State CB state = %d", state);
     BtEvent *pEvent = new BtEvent;
     memcpy(&pEvent->a2dpSinkEvent.bd_addr, bd_addr, sizeof(bt_bdaddr_t));
@@ -616,6 +647,7 @@ static void bta2dp_audio_data_read_callback(bt_bdaddr_t *bd_addr) {
 }
 
 static void bta2dp_audio_focus_request_vendor_callback(bt_bdaddr_t *bd_addr) {
+    fprintf(stdout, "~~~~~~~~ ENTER - bta2dp_audio_focus_request_vendor_callback ~~~~~~~");
     ALOGD(LOGTAG " bta2dp_audio_focus_request_vendor_callback ");
     BtEvent *pEvent = new BtEvent;
     pEvent->a2dpSinkEvent.event_id = A2DP_SINK_FOCUS_REQUEST_CB;
@@ -626,7 +658,7 @@ static void bta2dp_audio_focus_request_vendor_callback(bt_bdaddr_t *bd_addr) {
 static void bta2dp_audio_codec_config_vendor_callback(bt_bdaddr_t *bd_addr, uint16_t codec_type,
         btav_codec_config_t codec_config) {
     ALOGD(LOGTAG " bta2dp_audio_codec_config_vendor_callback codec_type=%d",codec_type);
-
+    fprintf(stdout, "~~~~~~~~ ENTER - bta2dp_audio_codec_config_vendor_callback ~~~~~~~ codec_type = %d \n", codec_type);
     BtEvent *pEvent = new BtEvent;
     pEvent->a2dpSinkEvent.event_id = A2DP_SINK_CODEC_CONFIG;
     memcpy(&pEvent->a2dpSinkEvent.bd_addr, bd_addr, sizeof(bt_bdaddr_t));
@@ -722,6 +754,11 @@ void A2dp_Sink::HandleEnableSink(void) {
         thread_post(pA2dpSinkStream->threadInfo.thread_id,
         pA2dpSinkStream->threadInfo.thread_handler, (void*)pEnableSinkStreaming);
     }
+	////Removed aptx due to audio playback issues
+	// Creating a fixed codec list
+	A2dpCodecList(codec_list, &num_codec_configs);
+	if (num_codec_configs)
+		pA2dpSink->UpdateSupportedCodecs(num_codec_configs);
 }
 
 void A2dp_Sink::HandleDisableSink(void) {
@@ -901,6 +938,7 @@ void A2dp_Sink::EventManager(BtEvent* pEvent, bt_bdaddr_t dev) {
 void A2dp_Sink::UpdateSupportedCodecs(uint8_t num_codec_configs) {
     bt_status_t status;
     int i;
+    fprintf(stdout, "~~~~~~~~ ENTER - UpdateSupportedCodecs ~~~~~~~\n");
     if (sBtA2dpSinkVendorInterface != NULL) {
         status = sBtA2dpSinkVendorInterface->update_supported_codecs_param_vendor
             (a2dpSnkCodecList, num_codec_configs);
@@ -950,8 +988,11 @@ void A2dp_Sink::state_disconnected_handler(BtEvent* pEvent, list<A2dp_Device>::i
     char str[18];
     BtEvent *pOpenInputStream = NULL;
     ALOGD(LOGTAG "state_disconnected_handler Processing event %s", dump_message(pEvent->event_id));
+    fprintf(stdout, "~~~~~~~~ ENTER - state_disconnected_handler ~~~~~~~ event = %s", dump_message(pEvent->event_id));
     switch(pEvent->event_id) {
         case A2DP_SINK_API_CONNECT_REQ:
+            //Removed aptx due to audio playback issues, feeding a fixed codec list
+            pA2dpSink->UpdateSupportedCodecs(num_codec_configs);
             memcpy(&iter->mConnectingDevice, &iter->mDevice, sizeof(bt_bdaddr_t));
             if (sBtA2dpSinkInterface != NULL) {
                 sBtA2dpSinkInterface->connect(&iter->mDevice);
@@ -1052,15 +1093,16 @@ void A2dp_Sink::state_pending_handler(BtEvent* pEvent, list<A2dp_Device>::iterat
                    iter->av_config.channel_count = pA2dpSinkStream->
                        get_a2dp_aac_channel_mode(iter->dev_codec_config.aac_config.channel_count);
                    break;
-               case A2DP_SINK_AUDIO_CODEC_APTX:
-                   fprintf(stdout, "Codec type = APTX\n");
-                   iter->av_config.sample_rate = pA2dpSinkStream->
-                       get_a2dp_aptx_sampling_rate(iter->dev_codec_config
-                       .aptx_config.sampling_freq);
-                   iter->av_config.channel_count = pA2dpSinkStream->
-                       get_a2dp_aptx_channel_mode(iter->dev_codec_config
-                       .aptx_config.channel_count);
-                   break;
+               ////Removed aptx due to audio playback issues
+               // case A2DP_SINK_AUDIO_CODEC_APTX:
+                   // fprintf(stdout, "Codec type = APTX\n");
+                   // iter->av_config.sample_rate = pA2dpSinkStream->
+                       // get_a2dp_aptx_sampling_rate(iter->dev_codec_config
+                       // .aptx_config.sampling_freq);
+                   // iter->av_config.channel_count = pA2dpSinkStream->
+                       // get_a2dp_aptx_channel_mode(iter->dev_codec_config
+                       // .aptx_config.channel_count);
+                   // break;
                default:
                    is_valid_codec = false;
                    ALOGE(LOGTAG " Invalid codec type %d ", iter->dev_codec_type);
@@ -1083,6 +1125,7 @@ void A2dp_Sink::state_connected_handler(BtEvent* pEvent, list<A2dp_Device>::iter
     uint32_t pcm_data_read = 0;
     BtEvent *pAMReleaseControl = NULL, *pCloseAudioStream = NULL, *pAMRequestControl = NULL;
     ALOGD(LOGTAG " state_connected_handler Processing event %s", dump_message(pEvent->event_id));
+    fprintf(stdout, "~~~~~~~~ ENTER - state_connected_handler ~~~~~~~ event = %s", dump_message(pEvent->event_id));
     switch(pEvent->event_id) {
         case A2DP_SINK_API_CONNECT_REQ:
             bdaddr_to_string(&iter->mConnectedDevice, str, 18);
@@ -1141,6 +1184,7 @@ void A2dp_Sink::state_connected_handler(BtEvent* pEvent, list<A2dp_Device>::iter
             break;
         case A2DP_SINK_CODEC_CONFIG:
              iter->dev_codec_type = pEvent->a2dpSinkEvent.arg1;
+             fprintf(stdout, "~~~~~~~~ ENTER - state_connected_handler ~~~~~~~ dev_codec_type = %d", iter->dev_codec_type);
              if (pEvent->a2dpSinkEvent.buf_ptr == NULL) {
                  break;
              }
@@ -1172,15 +1216,16 @@ void A2dp_Sink::state_connected_handler(BtEvent* pEvent, list<A2dp_Device>::iter
                     iter->av_config.channel_count = pA2dpSinkStream->
                         get_a2dp_aac_channel_mode(iter->dev_codec_config.aac_config.channel_count);
                     break;
-                case A2DP_SINK_AUDIO_CODEC_APTX:
-                    fprintf(stdout, "Codec type = APTX\n");
-                    iter->av_config.sample_rate = pA2dpSinkStream->
-                        get_a2dp_aptx_sampling_rate(iter->dev_codec_config
-                        .aptx_config.sampling_freq);
-                    iter->av_config.channel_count = pA2dpSinkStream->
-                        get_a2dp_aptx_channel_mode(iter->dev_codec_config
-                        .aptx_config.channel_count);
-                    break;
+                //Removed aptx due to audio playback issues
+                // case A2DP_SINK_AUDIO_CODEC_APTX:
+                    // fprintf(stdout, "Codec type = APTX\n");
+                    // iter->av_config.sample_rate = pA2dpSinkStream->
+                        // get_a2dp_aptx_sampling_rate(iter->dev_codec_config
+                        // .aptx_config.sampling_freq);
+                    // iter->av_config.channel_count = pA2dpSinkStream->
+                        // get_a2dp_aptx_channel_mode(iter->dev_codec_config
+                        // .aptx_config.channel_count);
+                    // break;
                 default:
                     is_valid_codec = false;
                     ALOGE(LOGTAG " Invalid codec type %d ", iter->dev_codec_type);
