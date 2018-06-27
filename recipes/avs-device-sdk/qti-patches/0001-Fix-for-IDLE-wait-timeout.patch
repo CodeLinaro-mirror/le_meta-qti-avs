@@ -1,4 +1,4 @@
-From 11aad8db1896fafac0857af01ab30e46c07809d2 Mon Sep 17 00:00:00 2001
+From e71674e3b58ade7ee9384c1696237ae6e4eb3e74 Mon Sep 17 00:00:00 2001
 From: Abhinav Asati <asatiabhi@codeaurora.org>
 Date: Fri, 25 May 2018 18:40:33 +0530
 Subject: [PATCH] Fix for IDLE wait timeout
@@ -23,7 +23,7 @@ index 85b0d89..b619b15 100644
      /**
       * Adds an observer to be notified of UX state changes.
 diff --git a/AVSCommon/AVS/src/DialogUXStateAggregator.cpp b/AVSCommon/AVS/src/DialogUXStateAggregator.cpp
-index 02707ad..208fb9e 100644
+index 02707ad..d870a33 100644
 --- a/AVSCommon/AVS/src/DialogUXStateAggregator.cpp
 +++ b/AVSCommon/AVS/src/DialogUXStateAggregator.cpp
 @@ -34,7 +34,7 @@ static const std::string TAG("DialogUXStateAggregator");
@@ -31,7 +31,7 @@ index 02707ad..208fb9e 100644
   * A short timeout that is used to avoid going to the IDLE state immediately while waiting for other state changes.
   */
 -static const std::chrono::milliseconds SHORT_TIMEOUT{200};
-+static const std::chrono::milliseconds SHORT_TIMEOUT{2000};
++static const std::chrono::milliseconds SHORT_TIMEOUT{800};
 
  DialogUXStateAggregator::DialogUXStateAggregator(std::chrono::milliseconds timeoutForThinkingToIdle) :
          m_currentState{DialogUXStateObserverInterface::DialogUXState::IDLE},
