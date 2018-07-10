@@ -1,4 +1,4 @@
-From 8ca43f36ba92989696515c9f10400ab91c69a926 Mon Sep 17 00:00:00 2001
+From cb81c9e14eba8179f23fc3c2adcf6cda3e2d5ea8 Mon Sep 17 00:00:00 2001
 From: Prashanth Vadde <pvadde@codeaurora.org>
 Date: Tue, 3 Jul 2018 14:36:32 +0530
 Subject: [PATCH 1/1] Adding QTI changes in MediaPlayer
@@ -8,10 +8,10 @@ Subject: [PATCH 1/1] Adding QTI changes in MediaPlayer
  MediaPlayer/include/MediaPlayer/BaseStreamSource.h |   9 +-
  MediaPlayer/include/MediaPlayer/MediaPlayer.h      |  42 +++
  MediaPlayer/src/AttachmentReaderSource.cpp         |   3 +-
- MediaPlayer/src/BaseStreamSource.cpp               |  92 ++++-
+ MediaPlayer/src/BaseStreamSource.cpp               |  92 +++++-
  MediaPlayer/src/CMakeLists.txt                     |   2 +-
- MediaPlayer/src/MediaPlayer.cpp                    | 369 ++++++++++++++++++---
- 7 files changed, 457 insertions(+), 62 deletions(-)
+ MediaPlayer/src/MediaPlayer.cpp                    | 361 ++++++++++++++++++---
+ 7 files changed, 450 insertions(+), 61 deletions(-)
 
 diff --git a/MediaPlayer/include/MediaPlayer/AttachmentReaderSource.h b/MediaPlayer/include/MediaPlayer/AttachmentReaderSource.h
 index d65baf7..373996b 100644
@@ -350,7 +350,7 @@ index c8b92d5..327894d 100644
  # install target
  asdk_install()
 diff --git a/MediaPlayer/src/MediaPlayer.cpp b/MediaPlayer/src/MediaPlayer.cpp
-index 84d97ca..4d2baf0 100644
+index 84d97ca..d39aac0 100644
 --- a/MediaPlayer/src/MediaPlayer.cpp
 +++ b/MediaPlayer/src/MediaPlayer.cpp
 @@ -31,6 +31,8 @@
@@ -1048,22 +1048,7 @@ index 84d97ca..4d2baf0 100644
      promise->set_value(MEDIA_PLAYER_INVALID_OFFSET);
  }
 
-@@ -1440,7 +1644,13 @@ void MediaPlayer::sendPlaybackFinished() {
-     if (m_currentId == ERROR_SOURCE_ID) {
-         return;
-     }
--    cleanUpSource();
-+#if 0
-+cleanUpSource();
-+#endif
-+    if (m_source) {
-+        m_source->shutdown();
-+    }
-+    m_source.reset();
-     m_isPaused = false;
-     m_playbackStartedSent = false;
-     if (!m_playbackFinishedSent) {
-@@ -1546,13 +1756,70 @@ gboolean MediaPlayer::onErrorCallback(gpointer pointer) {
+@@ -1546,13 +1750,70 @@ gboolean MediaPlayer::onErrorCallback(gpointer pointer) {
  }
 
  void MediaPlayer::cleanUpSource() {
