@@ -1,6 +1,6 @@
-From cb81c9e14eba8179f23fc3c2adcf6cda3e2d5ea8 Mon Sep 17 00:00:00 2001
+From 476592736c7d92c7c3195f1ac972ef78c25b09dd Mon Sep 17 00:00:00 2001
 From: Prashanth Vadde <pvadde@codeaurora.org>
-Date: Tue, 3 Jul 2018 14:36:32 +0530
+Date: Fri, 13 Jul 2018 00:54:58 +0530
 Subject: [PATCH 1/1] Adding QTI changes in MediaPlayer
 
 ---
@@ -350,7 +350,7 @@ index c8b92d5..327894d 100644
  # install target
  asdk_install()
 diff --git a/MediaPlayer/src/MediaPlayer.cpp b/MediaPlayer/src/MediaPlayer.cpp
-index 84d97ca..d39aac0 100644
+index 84d97ca..61462f2 100644
 --- a/MediaPlayer/src/MediaPlayer.cpp
 +++ b/MediaPlayer/src/MediaPlayer.cpp
 @@ -31,6 +31,8 @@
@@ -394,7 +394,7 @@ index 84d97ca..d39aac0 100644
 
  /// GStreamer Volume Adjust Minimum.
  static const int8_t GST_ADJUST_VOLUME_MIN = -1;
-@@ -147,8 +165,17 @@ std::shared_ptr<MediaPlayer> MediaPlayer::create(
+@@ -147,7 +165,16 @@ std::shared_ptr<MediaPlayer> MediaPlayer::create(
      SpeakerInterface::Type type,
      std::string name) {
      ACSDK_DEBUG9(LX("createCalled"));
@@ -407,11 +407,10 @@ index 84d97ca..d39aac0 100644
 +        ACSDK_ERROR(LX("MediaPlayer::create() - qahw module LOADED!"));
 +    }
      std::shared_ptr<MediaPlayer> mediaPlayer(new MediaPlayer(contentFetcherFactory, type, name));
++    mediaPlayer->readAudioConf();
      if (mediaPlayer->init()) {
-+        mediaPlayer->readAudioConf();
          return mediaPlayer;
      } else {
-         return nullptr;
 @@ -157,13 +184,22 @@ std::shared_ptr<MediaPlayer> MediaPlayer::create(
 
  MediaPlayer::~MediaPlayer() {
