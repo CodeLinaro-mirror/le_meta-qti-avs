@@ -1,27 +1,12 @@
-From e71674e3b58ade7ee9384c1696237ae6e4eb3e74 Mon Sep 17 00:00:00 2001
-From: Abhinav Asati <asatiabhi@codeaurora.org>
-Date: Fri, 25 May 2018 18:40:33 +0530
-Subject: [PATCH] Fix for IDLE wait timeout
+From b08b97c9508006aabc05f0bd337e25db4afb82e0 Mon Sep 17 00:00:00 2001
+From: Prashanth Vadde <pvadde@codeaurora.org>
+Date: Thu, 12 Jul 2018 12:01:16 +0530
+Subject: [PATCH 1/1] Fix for IDLE wait timeout
 
-Change-Id: I1c330b613dc3b5d93ecd650db228f0ee827f8913
 ---
- AVSCommon/AVS/include/AVSCommon/AVS/DialogUXStateAggregator.h | 2 +-
- AVSCommon/AVS/src/DialogUXStateAggregator.cpp                 | 2 +-
- 2 files changed, 2 insertions(+), 2 deletions(-)
+ AVSCommon/AVS/src/DialogUXStateAggregator.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 
-diff --git a/AVSCommon/AVS/include/AVSCommon/AVS/DialogUXStateAggregator.h b/AVSCommon/AVS/include/AVSCommon/AVS/DialogUXStateAggregator.h
-index 85b0d89..b619b15 100644
---- a/AVSCommon/AVS/include/AVSCommon/AVS/DialogUXStateAggregator.h
-+++ b/AVSCommon/AVS/include/AVSCommon/AVS/DialogUXStateAggregator.h
-@@ -48,7 +48,7 @@ public:
-      * @param timeoutForThinkingToIdle This timeout will be used to time out from the THINKING state in case no messages
-      * arrive from AVS.
-      */
--    DialogUXStateAggregator(std::chrono::milliseconds timeoutForThinkingToIdle = std::chrono::seconds{5});
-+    DialogUXStateAggregator(std::chrono::milliseconds timeoutForThinkingToIdle = std::chrono::seconds{10});
-
-     /**
-      * Adds an observer to be notified of UX state changes.
 diff --git a/AVSCommon/AVS/src/DialogUXStateAggregator.cpp b/AVSCommon/AVS/src/DialogUXStateAggregator.cpp
 index 02707ad..d870a33 100644
 --- a/AVSCommon/AVS/src/DialogUXStateAggregator.cpp
@@ -36,5 +21,5 @@ index 02707ad..d870a33 100644
  DialogUXStateAggregator::DialogUXStateAggregator(std::chrono::milliseconds timeoutForThinkingToIdle) :
          m_currentState{DialogUXStateObserverInterface::DialogUXState::IDLE},
 --
-1.9.1
+2.7.4
 
