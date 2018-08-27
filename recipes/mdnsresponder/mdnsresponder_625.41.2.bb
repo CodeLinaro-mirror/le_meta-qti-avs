@@ -1,9 +1,9 @@
 SUMMARY = "Zeroconf service discovery responder"
-HOMEPAGE = "https://github.com/applesrc/mDNSResponder"
+HOMEPAGE = "https://github.com/freenas/mDNSResponder"
 LICENSE = "Apache-2.0"
 LIC_FILES_CHKSUM = "file://${B}/LICENSE;md5=31c50371921e0fb731003bbc665f29bf"
 
-SRC_URI = "git://github.com/applesrc/mDNSResponder.git;destsuffix=mDNSResponder-${PV}"
+SRC_URI = "git://github.com/freenas/mDNSResponder.git;destsuffix=mDNSResponder-${PV};branch=mDNSResponder-625.41.2"
 SRC_URI += "\
            file://001-owrt_compile.patch \
            file://100-oe_compile.patch \
@@ -13,7 +13,7 @@ SRC_URI += "\
            file://mdnsresponder.service \
            "
 
-SRCREV = "6460a54768f8e379ff1a3257fcd7b6f55c1c278b"
+SRCREV = "e9eceace534ba0caac03929fc9f5c62567fefbb7"
 
 inherit systemd useradd
 
